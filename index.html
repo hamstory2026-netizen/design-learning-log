@@ -35,6 +35,16 @@
   <p class="sub">通勤時打開就能練：先看韓文自己唸，再點中文確認意思。</p>
 </header>
 <main>
+  <section class="card panel" aria-label="今天的練習時間">
+    <div>
+      <div class="timer" id="timer">20:00</div>
+      <div class="note">一次練 20 分鐘就好</div>
+    </div>
+    <div class="row" style="margin:0">
+      <button id="timerBtn">開始</button>
+      <button id="timerReset">重來</button>
+    </div>
+  </section>
 
   <nav class="tabs" id="tabs" aria-label="主題"></nav>
   <section id="cards"></section>
@@ -136,6 +146,27 @@ function speak(text) {
   u.rate = 0.85;
   speechSynthesis.speak(u);
 }
+
+let left = 20 * 60, tick = null;
+const timerEl = document.getElementById("timer");
+const timerBtn = document.getElementById("timerBtn");
+function showTime() {
+  const m = String(Math.floor(left / 60)).padStart(2, "0");
+  const s = String(left % 60).padStart(2, "0");
+  timerEl.textContent = m + ":" + s;
+}
+timerBtn.onclick = () => {
+  if (tick) { clearInterval(tick); tick = null; timerBtn.textContent = "繼續"; return; }
+  timerBtn.textContent = "暫停";
+  tick = setInterval(() => {
+    left = Math.max(0, left - 1);
+    showTime();
+    if (left === 0) { clearInterval(tick); tick = null; timerBtn.textContent = "開始"; timerEl.textContent = "完成！"; }
+  }, 1000);
+};
+document.getElementById("timerReset").onclick = () => {
+  clearInterval(tick); tick = null; left = 20 * 60; timerBtn.textContent = "開始"; showTime();
+};
 
 renderTabs();
 renderCards();
