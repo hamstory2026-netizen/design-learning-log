@@ -110,6 +110,10 @@ function renderCards() {
     zhEl.textContent = zh;
     zhEl.onclick = () => zhEl.classList.toggle("hide");
     const row = card.querySelector(".row");
+    const say = document.createElement("button");
+    say.textContent = "🔊 聽發音";
+    say.onclick = () => speak(ko);
+    row.appendChild(say);
     const ok = document.createElement("button");
     ok.textContent = learned[ko] ? "✓ 我會了" : "我會了";
     if (learned[ko]) ok.className = "done";
@@ -122,6 +126,15 @@ function renderCards() {
     row.appendChild(ok);
     cards.appendChild(card);
   });
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) { alert("這個瀏覽器不支援發音"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ko-KR";
+  u.rate = 0.85;
+  speechSynthesis.speak(u);
 }
 
 renderTabs();
