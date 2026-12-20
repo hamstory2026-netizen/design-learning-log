@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每天 20 分鐘韓文日常對話</title>
+<style>
+  :root { --bg:#fff8f2; --card:#ffffff; --ink:#2b2433; --muted:#7a6f82; --main:#ff7a59; --soft:#ffe3d9; --ok:#2e9e6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:24px 20px 12px; max-width:640px; margin:0 auto; }
+  h1 { font-size:24px; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0; font-size:15px; }
+  main { max-width:640px; margin:0 auto; padding:0 20px 40px; }
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding:12px 0; }
+  .tabs button { flex:none; border:1px solid var(--soft); background:#fff; color:var(--ink); padding:8px 14px; border-radius:999px; font-size:15px; cursor:pointer; }
+  .tabs button.on { background:var(--main); border-color:var(--main); color:#fff; }
+  .card { background:var(--card); border-radius:16px; padding:18px; margin:12px 0; box-shadow:0 2px 8px rgba(43,36,51,.06); }
+  .ko { font-size:24px; font-weight:700; margin:0 0 8px; }
+  .zh { font-size:16px; color:var(--muted); margin:0; }
+  .zh.hide { filter:blur(6px); cursor:pointer; user-select:none; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .row button, .big { border:none; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; background:var(--soft); color:var(--ink); }
+  .row button.done { background:var(--ok); color:#fff; }
+  .big { width:100%; padding:14px; font-size:17px; background:var(--main); color:#fff; font-weight:700; }
+  .panel { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .timer { font-size:28px; font-variant-numeric:tabular-nums; font-weight:700; }
+  .note { font-size:14px; color:var(--muted); }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:0 20px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>每天 20 分鐘韓文日常對話</h1>
+  <p class="sub">通勤時打開就能練：先看韓文自己唸，再點中文確認意思。</p>
+</header>
+<main>
+  <section class="card panel" aria-label="今天的練習時間">
+    <div>
+      <div class="timer" id="timer">20:00</div>
+      <div class="note">一次練 20 分鐘就好</div>
+    </div>
+    <div class="row" style="margin:0">
+      <button id="timerBtn">開始</button>
+      <button id="timerReset">重來</button>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs" aria-label="主題"></nav>
+  <section id="cards"></section>
+
+  <section class="card">
+    <button class="big" id="checkin">今天練習完成</button>
+    <p class="note" id="streak" style="margin:12px 0 0"></p>
+  </section>
+</main>
+<footer><p>版本：第 1 版</p></footer>
+
+<script>
+const topics = {
+  "打招呼": [
+    ["안녕하세요", "你好"],
+    ["반가워요", "很高興見到你"],
+    ["잘 지냈어요?", "過得好嗎？"],
+    ["감사합니다", "謝謝"],
+    ["안녕히 가세요", "再見（對要離開的人說）"]
+  ],
+  "自我介紹": [
+    ["만나서 반가워요", "很高興認識你"],
+    ["저는 대만 사람이에요", "我是台灣人"],
+    ["저는 대학생이에요", "我是大學生"],
+    ["한국어를 공부하고 있어요", "我正在學韓文"]
+  ],
+  "點餐": [
+    ["이거 주세요", "請給我這個"],
+    ["아이스 아메리카노 한 잔 주세요", "請給我一杯冰美式"],
+    ["얼마예요?", "多少錢？"],
+    ["맛있어요", "好吃"],
+    ["포장해 주세요", "請幫我打包"]
+  ],
+  "聊喜好": [
+    ["저는 케이팝을 좋아해요", "我喜歡 K-pop"],
+    ["제일 좋아하는 노래가 뭐예요?", "你最喜歡的歌是什麼？"],
+    ["저도요", "我也是"]
+  ],
+  "綜藝常聽到": [
+    ["대박!", "太厲害了！／太誇張了！"],
+    ["진짜요?", "真的嗎？"],
+    ["귀여워요", "好可愛"],
+    ["화이팅!", "加油！"],
+    ["잠깐만요", "等一下"]
+  ]
+};
+
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let current = Object.keys(topics)[0];
+const tabs = document.getElementById("tabs");
+const cards = document.getElementById("cards");
+
+function renderTabs() {
+  tabs.innerHTML = "";
+  Object.keys(topics).forEach(name => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    if (name === current) b.className = "on";
+    b.onclick = () => { current = name; renderTabs(); renderCards(); };
+    tabs.appendChild(b);
+  });
+}
+
+function renderCards() {
+  const learned = store.get("learned", {});
+  cards.innerHTML = "";
+  topics[current].forEach(([ko, zh]) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = '<p class="ko"></p><p class="zh hide" title="點一下看中文"></p><div class="row"></div>';
+    card.querySelector(".ko").textContent = ko;
+    const zhEl = card.querySelector(".zh");
+    zhEl.textContent = zh;
+    zhEl.onclick = () => zhEl.classList.toggle("hide");
+    const row = card.querySelector(".row");
+    const say = document.createElement("button");
+    say.textContent = "🔊 聽發音";
+    say.onclick = () => speak(ko);
+    row.appendChild(say);
+    const ok = document.createElement("button");
+    ok.textContent = learned[ko] ? "✓ 我會了" : "我會了";
+    if (learned[ko]) ok.className = "done";
+    ok.onclick = () => {
+      const l = store.get("learned", {});
+      l[ko] = !l[ko];
+      store.set("learned", l);
+      renderCards();
+    };
+    row.appendChild(ok);
+    cards.appendChild(card);
+  });
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) { alert("這個瀏覽器不支援發音"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ko-KR";
+  u.rate = 0.85;
+  speechSynthesis.speak(u);
+}
+
+let left = 20 * 60, tick = null;
+const timerEl = document.getElementById("timer");
+const timerBtn = document.getElementById("timerBtn");
+function showTime() {
+  const m = String(Math.floor(left / 60)).padStart(2, "0");
+  const s = String(left % 60).padStart(2, "0");
+  timerEl.textContent = m + ":" + s;
+}
+timerBtn.onclick = () => {
+  if (tick) { clearInterval(tick); tick = null; timerBtn.textContent = "繼續"; return; }
+  timerBtn.textContent = "暫停";
+  tick = setInterval(() => {
+    left = Math.max(0, left - 1);
+    showTime();
+    if (left === 0) { clearInterval(tick); tick = null; timerBtn.textContent = "開始"; timerEl.textContent = "完成！"; }
+  }, 1000);
+};
+document.getElementById("timerReset").onclick = () => {
+  clearInterval(tick); tick = null; left = 20 * 60; timerBtn.textContent = "開始"; showTime();
+};
+
+function today() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function renderStreak() {
+  const days = store.get("days", []);
+  const learnedCount = Object.values(store.get("learned", {})).filter(Boolean).length;
+  const done = days.includes(today());
+  document.getElementById("checkin").textContent = done ? "今天已經練好了 ✓" : "今天練習完成";
+  document.getElementById("streak").textContent =
+    "已經練了 " + days.length + " 天，會說 " + learnedCount + " 句。" + (days.length ? "最近一次：" + days[days.length - 1] : "");
+}
+document.getElementById("checkin").onclick = () => {
+  const days = store.get("days", []);
+  if (!days.includes(today())) { days.push(today()); store.set("days", days); }
+  renderStreak();
+};
+renderStreak();
+
+renderTabs();
+renderCards();
+</script>
+</body>
+</html>
