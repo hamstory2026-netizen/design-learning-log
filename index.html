@@ -49,6 +49,10 @@
   <nav class="tabs" id="tabs" aria-label="主題"></nav>
   <section id="cards"></section>
 
+  <section class="card">
+    <button class="big" id="checkin">今天練習完成</button>
+    <p class="note" id="streak" style="margin:12px 0 0"></p>
+  </section>
 </main>
 <footer><p>版本：第 1 版</p></footer>
 
@@ -167,6 +171,25 @@ timerBtn.onclick = () => {
 document.getElementById("timerReset").onclick = () => {
   clearInterval(tick); tick = null; left = 20 * 60; timerBtn.textContent = "開始"; showTime();
 };
+
+function today() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function renderStreak() {
+  const days = store.get("days", []);
+  const learnedCount = Object.values(store.get("learned", {})).filter(Boolean).length;
+  const done = days.includes(today());
+  document.getElementById("checkin").textContent = done ? "今天已經練好了 ✓" : "今天練習完成";
+  document.getElementById("streak").textContent =
+    "已經練了 " + days.length + " 天，會說 " + learnedCount + " 句。" + (days.length ? "最近一次：" + days[days.length - 1] : "");
+}
+document.getElementById("checkin").onclick = () => {
+  const days = store.get("days", []);
+  if (!days.includes(today())) { days.push(today()); store.set("days", days); }
+  renderStreak();
+};
+renderStreak();
 
 renderTabs();
 renderCards();
