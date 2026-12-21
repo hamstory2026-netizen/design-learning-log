@@ -32,6 +32,7 @@
   .panel { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .timer { font-size:28px; font-variant-numeric:tabular-nums; font-weight:700; }
   .note { font-size:14px; color:var(--muted); }
+  .done-msg { margin:10px 0 0; color:var(--ok); font-weight:700; text-align:center; }
   footer { text-align:center; color:var(--muted); font-size:13px; padding:0 20px 30px; }
 </style>
 </head>
@@ -57,6 +58,7 @@
 
   <section class="card">
     <button class="big" id="checkin">今天練習完成</button>
+    <p class="done-msg" id="doneMsg" role="status" hidden>今天也練好了！明天見 👋</p>
     <p class="note" id="streak" style="margin:12px 0 0"></p>
   </section>
 </main>
@@ -194,6 +196,10 @@ document.getElementById("checkin").onclick = () => {
   const days = store.get("days", []);
   if (!days.includes(today())) { days.push(today()); store.set("days", days); }
   renderStreak();
+  const msg = document.getElementById("doneMsg");
+  msg.hidden = false;
+  clearTimeout(msg.timer);
+  msg.timer = setTimeout(() => { msg.hidden = true; }, 3000);
 };
 renderStreak();
 
