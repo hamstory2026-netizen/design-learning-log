@@ -34,6 +34,19 @@
   .note { font-size:14px; color:var(--muted); }
   .done-msg { margin:10px 0 0; color:var(--ok); font-weight:700; text-align:center; }
   footer { text-align:center; color:var(--muted); font-size:13px; padding:0 20px 30px; }
+  .clips h2 { font-size:19px; margin:0 0 4px; }
+  .find { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px; }
+  .find a { text-decoration:none; color:var(--ink); background:var(--soft); border-radius:999px; padding:7px 12px; font-size:14px; }
+  .clip-form { display:grid; gap:8px; margin-top:12px; }
+  .clip-form input { width:100%; border:1px solid var(--soft); border-radius:10px; padding:10px 12px; font-size:15px; font-family:inherit; background:#fff; color:var(--ink); }
+  .video { position:relative; padding-top:56.25%; border-radius:12px; overflow:hidden; background:#000; margin:10px 0; }
+  .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .clip-title { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .clip-title h3 { font-size:17px; margin:0; }
+  .line { border-top:1px solid var(--soft); padding:10px 0; }
+  .line .ko { font-size:20px; margin:0 0 4px; }
+  .clip-form button:not(.big) { border:none; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; background:var(--soft); color:var(--ink); font-family:inherit; }
+  .link-btn { background:none; border:none; color:var(--muted); font-size:13px; cursor:pointer; padding:4px; }
 </style>
 </head>
 <body>
@@ -56,13 +69,30 @@
   <nav class="tabs" id="tabs" aria-label="主題"></nav>
   <section id="cards"></section>
 
+  <section class="card clips" aria-label="從偶像片段學">
+    <h2>📺 從偶像片段學</h2>
+    <p class="note" style="margin:0">看 TXT、TWS、ILLIT 的綜藝、訪談或 MV 時，把影片連結和你聽到、想學的句子存在這裡，之後一打開就能邊看邊練。</p>
+    <div class="find" aria-label="找片段">
+      <a href="https://www.youtube.com/results?search_query=TXT+%E7%B6%9C%E8%97%9D+%E4%B8%AD%E5%AD%97" target="_blank" rel="noopener">找 TXT 片段</a>
+      <a href="https://www.youtube.com/results?search_query=TWS+%E7%B6%9C%E8%97%9D+%E4%B8%AD%E5%AD%97" target="_blank" rel="noopener">找 TWS 片段</a>
+      <a href="https://www.youtube.com/results?search_query=ILLIT+%E7%B6%9C%E8%97%9D+%E4%B8%AD%E5%AD%97" target="_blank" rel="noopener">找 ILLIT 片段</a>
+    </div>
+    <form class="clip-form" id="clipForm">
+      <input id="clipUrl" type="url" placeholder="貼上 YouTube 網址" required>
+      <input id="clipName" type="text" placeholder="片段名稱，例如：TXT 綜藝 第 3 集" required>
+      <button class="big" type="submit">加入片段</button>
+    </form>
+    <p class="note" id="clipErr" role="alert" hidden></p>
+    <div id="clipList"></div>
+  </section>
+
   <section class="card">
     <button class="big" id="checkin">今天練習完成</button>
     <p class="done-msg" id="doneMsg" role="status" hidden>今天也練好了！明天見 👋</p>
     <p class="note" id="streak" style="margin:12px 0 0"></p>
   </section>
 </main>
-<footer><p>版本：第 2 版</p></footer>
+<footer><p>版本：第 3 版</p></footer>
 
 <script>
 const topics = {
@@ -202,6 +232,99 @@ document.getElementById("checkin").onclick = () => {
   msg.timer = setTimeout(() => { msg.hidden = true; }, 3000);
 };
 renderStreak();
+
+function youtubeId(url) {
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    let id = "";
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host.endsWith("youtube.com")) {
+      if (u.searchParams.get("v")) id = u.searchParams.get("v");
+      else { const m = u.pathname.match(/\/(shorts|embed|live)\/([^/?]+)/); if (m) id = m[2]; }
+    }
+    id = id.split("/")[0];
+    if (!/^[\w-]{11}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "";
+    let start = 0;
+    const hms = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    if (t && hms) start = (+hms[1] || 0) * 3600 + (+hms[2] || 0) * 60 + (+hms[3] || 0);
+    return { id, start };
+  } catch (e) { return null; }
+}
+
+function renderClips() {
+  const list = document.getElementById("clipList");
+  const clips = store.get("clips", []);
+  const learned = store.get("learned", {});
+  list.innerHTML = "";
+  if (!clips.length) {
+    list.innerHTML = '<p class="note">還沒有片段。先按上面的按鈕找一支影片，把網址貼進來。</p>';
+    return;
+  }
+  clips.forEach((clip, ci) => {
+    const box = document.createElement("div");
+    box.className = "card";
+    box.style.boxShadow = "none";
+    box.style.border = "1px solid var(--soft)";
+    box.innerHTML = '<div class="clip-title"><h3></h3><button class="link-btn" data-del>刪除片段</button></div>' +
+      '<div class="video"><iframe loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" ' +
+      'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>' +
+      '<div data-lines></div>' +
+      '<form class="clip-form"><input data-ko type="text" placeholder="我聽到的韓文句子" required lang="ko">' +
+      '<input data-zh type="text" placeholder="中文意思" required><button type="submit">加入這句</button></form>';
+    box.querySelector("h3").textContent = clip.name;
+    box.querySelector("iframe").src = "https://www.youtube-nocookie.com/embed/" + clip.id + (clip.start ? "?start=" + clip.start : "");
+    box.querySelector("iframe").title = clip.name;
+    box.querySelector("[data-del]").onclick = () => {
+      if (!window.confirm || confirm("要刪除「" + clip.name + "」和裡面的句子嗎？")) {
+        const all = store.get("clips", []); all.splice(ci, 1); store.set("clips", all); renderClips();
+      }
+    };
+    const lines = box.querySelector("[data-lines]");
+    clip.lines.forEach(([ko, zh], li) => {
+      const row = document.createElement("div");
+      row.className = "line";
+      row.innerHTML = '<p class="ko"></p><p class="zh hide" title="點一下看中文"></p><div class="row"></div>';
+      row.querySelector(".ko").textContent = ko;
+      const zhEl = row.querySelector(".zh"); zhEl.textContent = zh;
+      zhEl.onclick = () => zhEl.classList.toggle("hide");
+      const r = row.querySelector(".row");
+      const say = document.createElement("button"); say.textContent = "🔊 聽發音"; say.onclick = () => speak(ko); r.appendChild(say);
+      const ok = document.createElement("button");
+      ok.textContent = learned[ko] ? "✓ 我會了" : "我會了";
+      if (learned[ko]) ok.className = "done";
+      ok.onclick = () => { const l = store.get("learned", {}); l[ko] = !l[ko]; store.set("learned", l); renderClips(); if (typeof renderStreak === "function") renderStreak(); };
+      r.appendChild(ok);
+      const del = document.createElement("button"); del.className = "link-btn"; del.textContent = "刪除";
+      del.onclick = () => { const all = store.get("clips", []); all[ci].lines.splice(li, 1); store.set("clips", all); renderClips(); };
+      r.appendChild(del);
+      lines.appendChild(row);
+    });
+    box.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      const ko = box.querySelector("[data-ko]").value.trim();
+      const zh = box.querySelector("[data-zh]").value.trim();
+      if (!ko || !zh) return;
+      const all = store.get("clips", []); all[ci].lines.push([ko, zh]); store.set("clips", all); renderClips();
+    };
+    list.appendChild(box);
+  });
+}
+
+document.getElementById("clipForm").onsubmit = (e) => {
+  e.preventDefault();
+  const err = document.getElementById("clipErr");
+  const yt = youtubeId(document.getElementById("clipUrl").value);
+  if (!yt) { err.textContent = "這個網址看不懂，請貼 YouTube 影片的網址。"; err.hidden = false; return; }
+  err.hidden = true;
+  const clips = store.get("clips", []);
+  clips.unshift({ id: yt.id, start: yt.start, name: document.getElementById("clipName").value.trim(), lines: [] });
+  store.set("clips", clips);
+  e.target.reset();
+  renderClips();
+};
+renderClips();
 
 renderTabs();
 renderCards();
